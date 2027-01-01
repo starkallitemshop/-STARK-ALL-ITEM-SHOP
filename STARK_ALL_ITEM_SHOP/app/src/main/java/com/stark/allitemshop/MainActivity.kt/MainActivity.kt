@@ -56,6 +56,7 @@ fun StarkShopApp() {
 
     var cart by remember { mutableStateOf(mapOf<String, Int>()) }
     var adminMode by remember { mutableStateOf(false) }
+ val isAdmin = FirebaseAuth.getInstance().currentUser?.email?.equals("romeosarkar2000@gmail.com", ignoreCase = true) == true
     var newName by remember { mutableStateOf("") }
     var newPrice by remember { mutableStateOf("") }
     var newDetail by remember { mutableStateOf("") }
@@ -92,7 +93,7 @@ fun StarkShopApp() {
 
     // Live Orders Listener (Only active in Admin Mode)
     DisposableEffect(adminMode) {
-        if (!adminMode) return@DisposableEffect onDispose {}
+        if (!adminMode || !isAdmin) return@DisposableEffect onDispose {}
         val reg = db.collection("orders")
             .orderBy("createdAt", Query.Direction.DESCENDING)
             .addSnapshotListener { snapshot, error ->
@@ -134,12 +135,9 @@ fun StarkShopApp() {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(if (adminMode) "ADMIN PANEL" else "SHOP", color = Color.White, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { adminMode = !adminMode }) {
-                        Text(if (adminMode) "CUSTOMER VIEW" else "ADMIN VIEW", color = Gold)
+ if (isAdmin) { Text(if (adminMode) "ADMIN PANEL" else "SHOP", color = Color.White, fontWeight = FontWeight.Bold); TextButton(onClick = { adminMode = !adminMode }) { Text(if (adminMode) "Shop" else "Admin", color = Gold) } }
                     }
                 }
-            }
         }) { padding ->
             LazyColumn(
                 Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
@@ -150,7 +148,7 @@ fun StarkShopApp() {
                     Text(message, color = Color(0xFF647267), fontSize = 13.sp)
                 }
 
-                if (adminMode) {
+                if (adminMode && isAdmin) {
                     item {
                         Card(shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -236,7 +234,8 @@ fun StarkShopApp() {
                         }
                     }
                 } else {
-                    item { MyOrdersSection() }
+                    item { CustomerCareSection() }
+item { MyOrdersSection() }
 item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Forest) }
                     if (products.isEmpty()) {
                         item { Text("No products available right now.", color = Color.Gray) }
