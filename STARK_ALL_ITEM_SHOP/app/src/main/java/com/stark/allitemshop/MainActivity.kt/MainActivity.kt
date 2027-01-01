@@ -82,7 +82,7 @@ fun StarkShopApp() {
  var newImageUrl by remember { mutableStateOf("") }; var newImageBase64 by remember { mutableStateOf("") }; val pickerCtx = LocalContext.current
  var uploadingImage by remember { mutableStateOf(false) }
  val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
- if (uri != null) { uploadingImage = true; try { val input = pickerCtx.contentResolver.openInputStream(uri); var bmp = android.graphics.BitmapFactory.decodeStream(input); input?.close(); val scale = minOf(1f, 800f / maxOf(bmp.width, bmp.height)); if (scale < 1f) bmp = android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width*scale).toInt(), (bmp.height*scale).toInt(), true); var quality = 80; var encoded = ""; do { val out = java.io.ByteArrayOutputStream(); bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out); encoded = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP); quality -= 15 } while (encoded.length > 500000 && quality > 10); newImageBase64 = encoded; newImageUrl = ""; newImageBase64 = "" } catch (e: Exception) { }; uploadingImage = false }
+ if (uri != null) { uploadingImage = true; try { val input = pickerCtx.contentResolver.openInputStream(uri); var bmp = android.graphics.BitmapFactory.decodeStream(input); input?.close(); val scale = minOf(1f, 800f / maxOf(bmp.width, bmp.height)); if (scale < 1f) bmp = android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width*scale).toInt(), (bmp.height*scale).toInt(), true); var quality = 80; var encoded = ""; do { val out = java.io.ByteArrayOutputStream(); bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out); encoded = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP); quality -= 15 } while (encoded.length > 500000 && quality > 10); newImageBase64 = encoded; newImageUrl = "" } catch (e: Exception) { }; uploadingImage = false }
 }
     var customer by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -100,15 +100,15 @@ fun StarkShopApp() {
                 }
                 if (snapshot != null) {
                     products = snapshot.documents.mapNotNull { doc ->
-                        val name = doc.getString("name")?.trim() ?: return@mapNotNull null
+                        val name = doc.get("name")?.toString()?.trim() ?: return@mapNotNull null
                         val rawPrice = doc.get("price")
                         val price = when (rawPrice) {
                             is Number -> rawPrice.toInt()
                             is String -> rawPrice.toIntOrNull()
                             else -> null
                         } ?: return@mapNotNull null
-                        val detail = doc.getString("description") ?: ""; val imageUrl = doc.getString("imageUrl") ?: ""; val imageBase64 = doc.getString("imageBase64") ?: ""
-                        Product(doc.id, name, price, detail, doc.getLong("stock") ?: 0, imageUrl, imageBase64)
+                        val detail = doc.get("description")?.toString() ?: ""; val imageUrl = doc.get("imageUrl")?.toString() ?: ""; val imageBase64 = doc.getString("imageBase64") ?: ""
+                        Product(doc.id, name, price, detail, ((doc.get("stock") as? Number)?.toLong() ?: doc.get("stock")?.toString()?.toDoubleOrNull()?.toLong() ?: 0L), imageUrl, imageBase64)
                     }
                 }
             }
@@ -133,12 +133,12 @@ fun StarkShopApp() {
                         val totalVal = if (totalRaw is Number) totalRaw.toInt() else 0
                         ShopOrder(
                             id = doc.id,
-                            customer = doc.getString("customer") ?: "",
-                            phone = doc.getString("phone") ?: "",
-                            address = doc.getString("address") ?: "",
-                            payment = doc.getString("payment") ?: "",
+                            customer = doc.get("customer")?.toString() ?: "",
+                            phone = doc.get("phone")?.toString() ?: "",
+                            address = doc.get("address")?.toString() ?: "",
+                            payment = doc.get("payment")?.toString() ?: "",
                             total = totalVal,
-                            status = doc.getString("status") ?: "New",
+                            status = doc.get("status")?.toString() ?: "New",
                             itemsText = itemsSummary
                         )
                     }
@@ -156,12 +156,12 @@ fun StarkShopApp() {
  LaunchedEffect(tab) { adminMode = (tab == "Admin") }
  MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFFFF5A36), background = Color(0xFF0F172A), surface = Color(0xFF1E293B)) else lightColorScheme(primary = Color(0xFFFF5A36), background = Color(0xFFF8F9FA), surface = Color.White, onSurface = Color(0xFF1E293B), onBackground = Color(0xFF1E293B))) {
         Scaffold(bottomBar = { NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
- NavigationBarItem(selected = tab == "Home", onClick = { tab = "Home" }, icon = { Text("🏠") }, label = { Text("Home") })
- NavigationBarItem(selected = tab == "Cart", onClick = { tab = "Cart" }, icon = { Text("🛒") }, label = { Text("Cart (${cart.values.sum()})") })
- NavigationBarItem(selected = tab == "History", onClick = { tab = "History" }, icon = { Text("🧾") }, label = { Text("History") })
- NavigationBarItem(selected = tab == "Referral", onClick = { tab = "Referral" }, icon = { Text("🎁") }, label = { Text("Referral") })
- NavigationBarItem(selected = tab == "Settings", onClick = { tab = "Settings" }, icon = { Text("⚙") }, label = { Text("Settings") })
- if (isAdmin) NavigationBarItem(selected = tab == "Admin", onClick = { tab = "Admin" }, icon = { Text("🛠") }, label = { Text("Admin") })
+ NavigationBarItem(selected = tab == "Home", onClick = { tab = "Home"; adminMode = false }, icon = { Text("🏠") }, label = { Text("Home") })
+ NavigationBarItem(selected = tab == "Cart", onClick = { tab = "Cart"; adminMode = false }, icon = { Text("🛒") }, label = { Text("Cart (${cart.values.sum()})") })
+ NavigationBarItem(selected = tab == "History", onClick = { tab = "History"; adminMode = false }, icon = { Text("🧾") }, label = { Text("History") })
+ NavigationBarItem(selected = tab == "Referral", onClick = { tab = "Referral"; adminMode = false }, icon = { Text("🎁") }, label = { Text("Referral") })
+ NavigationBarItem(selected = tab == "Settings", onClick = { tab = "Settings"; adminMode = false }, icon = { Text("⚙") }, label = { Text("Settings") })
+ if (isAdmin) NavigationBarItem(selected = tab == "Admin", onClick = { tab = "Admin"; adminMode = true }, icon = { Text("🛠") }, label = { Text("Admin") })
  } }, containerColor = Color(0xFFF6F5EF), content = { padding ->
             LazyColumn(
                 Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
@@ -271,7 +271,7 @@ if (tab == "Referral") { item { ReferralsScreen(db, FirebaseAuth.getInstance().c
 if (tab == "Settings") { item { SettingsScreen(FirebaseAuth.getInstance().currentUser?.email ?: "", dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }, { FirebaseAuth.getInstance().signOut() }) } }
 if (tab == "Admin" && isAdmin) { item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { UsersDashboard(db); RecordsScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: "") } }
 if (tab == "Home") {
-item { HomeHeader(cart.values.sum()) { tab = "Cart" } }; item { OutlinedTextField(search, { search = it }, label = { Text("Search products") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) }; item { SaleBanner() }; item { CategoryTiles { search = if (it == "Offers") "" else it } };  item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Forest) }
+item { HomeHeader(cart.values.sum()) { tab = "Cart"; adminMode = false } }; item { OutlinedTextField(search, { search = it }, label = { Text("Search products") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) }; item { SaleBanner() }; item { CategoryTiles { search = if (it == "Offers") "" else it } };  item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Forest) }
                     if (products.isEmpty()) {
                         item { Text("No products available right now.", color = Color.Gray) }
                     }
@@ -304,7 +304,7 @@ item { HomeHeader(cart.values.sum()) { tab = "Cart" } }; item { OutlinedTextFiel
                     item {
                         Card(shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Cart", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold); if (cart.isEmpty()) Text("Your cart is empty. Add products from Home."); cart.entries.forEach { (name, qty) -> val prod = products.firstOrNull { it.name == name }; Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(name, fontWeight = FontWeight.Bold); Text("₹${prod?.price ?: 0} x $qty = ₹${(prod?.price ?: 0) * qty}") }; OutlinedButton(onClick = { val q = qty - 1; cart = if (q <= 0) cart - name else cart + (name to q) }) { Text("-") }; Text(" $qty ", fontWeight = FontWeight.Bold); OutlinedButton(onClick = { cart = cart + (name to qty + 1) }) { Text("+") } } }; Text("Delivery within 7 km", fontWeight = FontWeight.Bold); Text("Your order", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text("Cart", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold); if (cart.isEmpty()) Text("Your cart is empty. Add products from Home."); Button(onClick = { tab = "Home"; adminMode = false }) { Text("Shop Now") }; cart.entries.forEach { (name, qty) -> val prod = products.firstOrNull { it.name == name }; Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(name, fontWeight = FontWeight.Bold); Text("₹${prod?.price ?: 0} x $qty = ₹${(prod?.price ?: 0) * qty}") }; OutlinedButton(onClick = { val q = qty - 1; cart = if (q <= 0) cart - name else cart + (name to q) }) { Text("-") }; Text(" $qty ", fontWeight = FontWeight.Bold); OutlinedButton(onClick = { cart = cart + (name to qty + 1) }) { Text("+") } } }; Text("Delivery within 7 km", fontWeight = FontWeight.Bold); Text("Your order", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                                 Text("Items: ${cart.values.sum()}   ·   Total: ₹$total", fontWeight = FontWeight.Bold)
                                 OutlinedTextField(customer, { customer = it }, label = { Text("Your name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(phone, { phone = it }, label = { Text("Phone number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
