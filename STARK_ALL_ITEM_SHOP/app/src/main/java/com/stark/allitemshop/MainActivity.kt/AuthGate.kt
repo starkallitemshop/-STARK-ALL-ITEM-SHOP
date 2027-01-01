@@ -42,7 +42,7 @@ fun authErrorText(e: Exception?): String {
   "ERROR_EMAIL_ALREADY_IN_USE" -> "Ei email diye account already ache. Login korun. (" + msg + ")"
   "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL" -> "Password vul / wrong password. (" + msg + ")"
   "ERROR_USER_NOT_FOUND" -> "Ei email-e account nei. Age Signup korun. (" + msg + ")"
-  "ERROR_WEAK_PASSWORD" -> "Password kompokkhe 6 character hote hobe. (" + msg + ")"
+  "ERROR_WEAK_PASSWORD" -> "Password must be at least 6 characters. (" + msg + ")"
   "ERROR_INVALID_EMAIL" -> "Sothik email din / invalid email. (" + msg + ")"
   "ERROR_NETWORK_REQUEST_FAILED" -> "Internet connection check korun. (" + msg + ")"
   else -> msg + if (code.isNotEmpty()) " (" + code + ")" else ""
@@ -61,7 +61,7 @@ fun LoginScreen(auth: FirebaseAuth) {
  fun validate(): Boolean {
   val em = email.trim()
   if (em.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(em).matches()) { error = "Sothik email din / Enter a valid email"; return false }
-  if (password.length < 6) { error = "Password kompokkhe 6 character / Password must be at least 6 characters"; return false }
+  if (password.length < 6) { error = "Password must be at least 6 characters"; return false }
   return true
  }
  Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
