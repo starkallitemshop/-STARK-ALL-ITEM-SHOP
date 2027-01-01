@@ -82,7 +82,7 @@ fun MyOrdersSection() {
     Column(modifier = Modifier.padding(12.dp)) {
      Text("Status: " + (o["status"] ?: "New"), style = MaterialTheme.typography.titleMedium)
      Text((o["itemsText"] ?: "").toString())
-     Text("Total: ৳" + (o["total"] ?: ""))
+     Text("Total: ₹" + (o["total"] ?: ""))
      Text("Date: " + fmtTime((o["createdAt"] as? Number)?.toLong() ?: 0L))
      Text("Order updates:", style = MaterialTheme.typography.titleSmall)
      val hist = o["statusHistory"] as? List<*>

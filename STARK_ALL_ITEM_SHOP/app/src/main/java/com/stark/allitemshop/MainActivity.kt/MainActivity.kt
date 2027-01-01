@@ -1,6 +1,7 @@
 package com.stark.allitemshop
 
 import android.os.Bundle
+import androidx.compose.ui.platform.LocalContext
 import java.util.UUID
 import com.google.firebase.storage.FirebaseStorage
 import coil.compose.AsyncImage
@@ -147,7 +148,17 @@ fun StarkShopApp() {
     val total = products.sumOf { it.price * (cart[it.name] ?: 0) }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = Forest, secondary = Gold)) {
-        Scaffold(containerColor = Color(0xFFF6F5EF), topBar = {
+ var tab by remember { mutableStateOf("Home") }; var showRecords by remember { mutableStateOf(false) }
+ val prefsCtx = LocalContext.current; val prefs = remember { prefsCtx.getSharedPreferences("stark", 0) }; var dark by remember { mutableStateOf(prefs.getBoolean("dark", false)) }
+ LaunchedEffect(tab) { adminMode = (tab == "Admin") }
+ MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+        Scaffold(bottomBar = { NavigationBar {
+ NavigationBarItem(selected = tab == "Home", onClick = { tab = "Home" }, icon = { Text("🏠") }, label = { Text("Home") })
+ NavigationBarItem(selected = tab == "History", onClick = { tab = "History" }, icon = { Text("🧾") }, label = { Text("History") })
+ NavigationBarItem(selected = tab == "Referral", onClick = { tab = "Referral" }, icon = { Text("🎁") }, label = { Text("Referral") })
+ NavigationBarItem(selected = tab == "Settings", onClick = { tab = "Settings" }, icon = { Text("⚙") }, label = { Text("Settings") })
+ if (isAdmin) NavigationBarItem(selected = tab == "Admin", onClick = { tab = "Admin" }, icon = { Text("🛠") }, label = { Text("Admin") })
+ } }, containerColor = Color(0xFFF6F5EF), topBar = {
             Column(Modifier.fillMaxWidth().background(Forest).padding(18.dp)) {
                 Text("STARK", color = Gold, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
                 Text("ALL ITEM SHOP  ·  EVERYTHING YOU NEED", color = Color.White, fontSize = 11.sp, letterSpacing = 1.sp)
@@ -261,7 +272,13 @@ fun StarkShopApp() {
                     }
                 } else {
                     
-item { MyOrdersSection() }
+
+
+if (tab == "History") { item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { HistoryScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: ""); if (isAdmin) { Button(onClick = { showRecords = !showRecords }, Modifier.fillMaxWidth()) { Text("Your Record") }; if (showRecords) RecordsScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: "") } } } }
+if (tab == "Referral") { item { ReferralsScreen(db, FirebaseAuth.getInstance().currentUser?.uid ?: "", FirebaseAuth.getInstance().currentUser?.email ?: "") } }
+if (tab == "Settings") { item { SettingsScreen(FirebaseAuth.getInstance().currentUser?.email ?: "", dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }, { FirebaseAuth.getInstance().signOut() }) } }
+if (tab == "Admin" && isAdmin) { item { RecordsScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: "") } }
+if (tab == "Home") {
 item { SaleBanner() }; item { ReferralSection(db, FirebaseAuth.getInstance().currentUser?.uid ?: "", FirebaseAuth.getInstance().currentUser?.email ?: "") }; item { if (isAdmin) AdminRecordsSection(db, FirebaseAuth.getInstance().currentUser?.email ?: "") }; item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Forest) }
                     if (products.isEmpty()) {
                         item { Text("No products available right now.", color = Color.Gray) }
@@ -353,8 +370,9 @@ item { SaleBanner() }; item { ReferralSection(db, FirebaseAuth.getInstance().cur
                         }
                     }
                 }
-                item { ContactUsSection() }; item { DisclaimerSection() }; item { Spacer(Modifier.height(22.dp)) }
+                item { ContactUsSection() }; item { DisclaimerSection() }; item { Spacer(Modifier.height(22.dp)) } }
             }
         }
     }
+}
 }
