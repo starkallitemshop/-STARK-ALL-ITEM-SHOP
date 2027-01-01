@@ -1,0 +1,329 @@
+package com.stark.allitemshop
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
+
+private data class Product(
+    val id: String = "",
+    val name: String = "",
+    val price: Int = 0,
+    val detail: String = ""
+)
+
+private data class ShopOrder(
+    val id: String = "",
+    val customer: String = "",
+    val phone: String = "",
+    val address: String = "",
+    val payment: String = "",
+    val total: Int = 0,
+    val status: String = "New",
+    val itemsText: String = ""
+)
+
+private val Forest = Color(0xFF17251F)
+private val Gold = Color(0xFFE7C78A)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { AuthGate { StarkShopApp() } }
+    }
+}
+
+@Composable
+fun StarkShopApp() {
+    val db = remember { FirebaseFirestore.getInstance() }
+    var products by remember { mutableStateOf(listOf<Product>()) }
+    var orders by remember { mutableStateOf(listOf<ShopOrder>()) }
+
+    var cart by remember { mutableStateOf(mapOf<String, Int>()) }
+    var adminMode by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf("") }
+    var newPrice by remember { mutableStateOf("") }
+    var newDetail by remember { mutableStateOf("") }
+    var customer by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    var payment by remember { mutableStateOf("Cash on Delivery") }
+    var message by remember { mutableStateOf("Welcome to your neighbourhood store.") }
+
+    // Live Products Listener
+    DisposableEffect(Unit) {
+        val reg = db.collection("products")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    message = "Product load error: ${error.message}"
+                    return@addSnapshotListener
+                }
+                if (snapshot != null) {
+                    products = snapshot.documents.mapNotNull { doc ->
+                        val name = doc.getString("name")?.trim() ?: return@mapNotNull null
+                        val rawPrice = doc.get("price")
+                        val price = when (rawPrice) {
+                            is Number -> rawPrice.toInt()
+                            is String -> rawPrice.toIntOrNull()
+                            else -> null
+                        } ?: return@mapNotNull null
+                        val detail = doc.getString("description") ?: ""
+                        Product(doc.id, name, price, detail)
+                    }
+                }
+            }
+        onDispose { reg.remove() }
+    }
+
+    // Live Orders Listener (Only active in Admin Mode)
+    DisposableEffect(adminMode) {
+        if (!adminMode) return@DisposableEffect onDispose {}
+        val reg = db.collection("orders")
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    message = "Orders load error: ${error.message}"
+                    return@addSnapshotListener
+                }
+                if (snapshot != null) {
+                    orders = snapshot.documents.map { doc ->
+                        val itemsMap = doc.get("items") as? Map<*, *>
+                        val itemsSummary = itemsMap?.entries?.joinToString(", ") { "${it.key} x${it.value}" } ?: ""
+                        val totalRaw = doc.get("total")
+                        val totalVal = if (totalRaw is Number) totalRaw.toInt() else 0
+                        ShopOrder(
+                            id = doc.id,
+                            customer = doc.getString("customer") ?: "",
+                            phone = doc.getString("phone") ?: "",
+                            address = doc.getString("address") ?: "",
+                            payment = doc.getString("payment") ?: "",
+                            total = totalVal,
+                            status = doc.getString("status") ?: "New",
+                            itemsText = itemsSummary
+                        )
+                    }
+                }
+            }
+        onDispose { reg.remove() }
+    }
+
+    val total = products.sumOf { it.price * (cart[it.name] ?: 0) }
+
+    MaterialTheme(colorScheme = lightColorScheme(primary = Forest, secondary = Gold)) {
+        Scaffold(containerColor = Color(0xFFF6F5EF), topBar = {
+            Column(Modifier.fillMaxWidth().background(Forest).padding(18.dp)) {
+                Text("STARK", color = Gold, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
+                Text("ALL ITEM SHOP  ·  EVERYTHING YOU NEED", color = Color.White, fontSize = 11.sp, letterSpacing = 1.sp)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(if (adminMode) "ADMIN PANEL" else "SHOP", color = Color.White, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { adminMode = !adminMode }) {
+                        Text(if (adminMode) "CUSTOMER VIEW" else "ADMIN VIEW", color = Gold)
+                    }
+                }
+            }
+        }) { padding ->
+            LazyColumn(
+                Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    Spacer(Modifier.height(4.dp))
+                    Text(message, color = Color(0xFF647267), fontSize = 13.sp)
+                }
+
+                if (adminMode) {
+                    item {
+                        Card(shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Text("Add Product (Cloud)", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                OutlinedTextField(newName, { newName = it }, label = { Text("Product name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(newPrice, { newPrice = it }, label = { Text("Price (₹)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(newDetail, { newDetail = it }, label = { Text("Short description") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                Button(onClick = {
+                                    val price = newPrice.toIntOrNull()
+                                    if (newName.isNotBlank() && price != null && price > 0) {
+                                        db.collection("products").add(
+                                            hashMapOf(
+                                                "name" to newName.trim(),
+                                                "price" to price,
+                                                "description" to newDetail.trim().ifBlank { "Available in shop" },
+                                                "stock" to 10
+                                            )
+                                        ).addOnSuccessListener {
+                                            newName = ""; newPrice = ""; newDetail = ""
+                                            message = "Product saved to Firestore!"
+                                        }.addOnFailureListener { e ->
+                                            message = "Add failed: ${e.message}"
+                                        }
+                                    } else {
+                                        message = "Enter a valid product name and price."
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("ADD PRODUCT")
+                                }
+                            }
+                        }
+                    }
+
+                    item { Text("All Products (${products.size})", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Forest) }
+                    items(products, key = { it.id }) { product ->
+                        Row(
+                            Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(12.dp)).padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(product.name, fontWeight = FontWeight.Bold)
+                                Text("₹${product.price}", color = Forest)
+                            }
+                            TextButton(onClick = {
+                                db.collection("products").document(product.id).delete()
+                                    .addOnSuccessListener { message = "Deleted ${product.name}." }
+                                    .addOnFailureListener { e -> message = "Delete failed: ${e.message}" }
+                            }) {
+                                Text("DELETE", color = Color.Red)
+                            }
+                        }
+                    }
+
+                    item {
+                        Spacer(Modifier.height(6.dp))
+                        Text("Customer Orders (${orders.size})", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Forest)
+                    }
+                    items(orders, key = { it.id }) { order ->
+                        Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${order.customer} · ₹${order.total} (${order.status})", fontWeight = FontWeight.Bold, color = Forest)
+                                Text("Phone: ${order.phone}", fontSize = 12.sp)
+                                Text("Address: ${order.address}", fontSize = 12.sp)
+                                Text("Items: ${order.itemsText}", fontSize = 12.sp, color = Color.DarkGray)
+                                Text("Payment: ${order.payment}", fontSize = 12.sp, color = Color.Gray)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = {
+                                        db.collection("orders").document(order.id).update("status", "Accepted")
+                                            .addOnFailureListener { e -> message = "Update failed: ${e.message}" }
+                                    }) { Text("ACCEPT") }
+                                    TextButton(onClick = {
+                                        db.collection("orders").document(order.id).update("status", "Delivered")
+                                            .addOnFailureListener { e -> message = "Update failed: ${e.message}" }
+                                    }) { Text("DELIVERED") }
+                                    TextButton(onClick = {
+                                        db.collection("orders").document(order.id).update("status", "Rejected")
+                                            .addOnFailureListener { e -> message = "Update failed: ${e.message}" }
+                                    }) { Text("REJECT", color = Color.Red) }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Forest) }
+                    if (products.isEmpty()) {
+                        item { Text("No products available right now.", color = Color.Gray) }
+                    }
+                    items(products, key = { it.id }) { product ->
+                        Card(shape = RoundedCornerShape(15.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(15.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(product.name, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                                    Text(product.detail, color = Color.Gray, fontSize = 12.sp)
+                                    Text("₹${product.price}", color = Forest, fontWeight = FontWeight.Bold)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = {
+                                        val n = (cart[product.name] ?: 0) - 1
+                                        cart = if (n <= 0) cart - product.name else cart + (product.name to n)
+                                    }) { Text("−") }
+                                    Text("${cart[product.name] ?: 0}", fontWeight = FontWeight.Bold)
+                                    TextButton(onClick = {
+                                        cart = cart + (product.name to ((cart[product.name] ?: 0) + 1))
+                                    }) { Text("+") }
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Card(shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Your order", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text("Items: ${cart.values.sum()}   ·   Total: ₹$total", fontWeight = FontWeight.Bold)
+                                OutlinedTextField(customer, { customer = it }, label = { Text("Your name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(phone, { phone = it }, label = { Text("Phone number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                OutlinedTextField(address, { address = it }, label = { Text("Delivery address") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                                Text("Payment method", fontWeight = FontWeight.Bold)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(payment == "Cash on Delivery", { payment = "Cash on Delivery" })
+                                    Text("Cash on Delivery", fontSize = 12.sp)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(payment == "UPI", { payment = "UPI" })
+                                    Text("UPI (Coming soon)", fontSize = 12.sp)
+                                }
+                                Button(onClick = {
+                                    if (cart.isEmpty() || customer.isBlank() || phone.length < 10 || address.isBlank()) {
+                                        message = "Add items and enter your name, valid 10-digit phone and address."
+                                    } else if (payment == "UPI") {
+                                        message = "UPI online verification is not connected yet. Please choose Cash on Delivery."
+                                    } else {
+                                        db.collection("orders")
+                                            .add(
+                                                hashMapOf(
+                                                    "customer" to customer.trim(),
+                                                    "phone" to phone.trim(),
+                                                    "address" to address.trim(),
+                                                    "payment" to payment,
+                                                    "items" to cart.toMap(),
+                                                    "total" to total,
+                                                    "status" to "New",
+                                                    "createdAt" to System.currentTimeMillis()
+                                                )
+                                            )
+                                            .addOnSuccessListener {
+                                                message = "Order placed successfully! ID: ${it.id}"
+                                                cart = emptyMap()
+                                                customer = ""
+                                                phone = ""
+                                                address = ""
+                                            }
+                                            .addOnFailureListener { error ->
+                                                message = "Order failed: ${error.message}"
+                                            }
+                                    }
+                                }, modifier = Modifier.fillMaxWidth()) {
+                                    Text("PLACE ORDER")
+                                }
+                                Text(
+                                    "Cash on Delivery orders are sent directly to the shop. UPI verification is not connected yet.",
+                                    fontSize = 11.sp,
+                                    color = Color.Gray
+                                )
+                            }
+                        }
+                    }
+                }
+                item { Spacer(Modifier.height(22.dp)) }
+            }
+        }
+    }
+}
