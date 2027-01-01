@@ -1,4 +1,5 @@
 package com.stark.allitemshop
+import android.util.Patterns
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -7,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseAuthException
 
 @Composable
 fun AuthGate(content: @Composable () -> Unit) {
@@ -20,6 +22,7 @@ fun AuthGate(content: @Composable () -> Unit) {
  MaterialTheme {
   Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
    if (user == null) { LoginScreen(auth) } else {
+    LocationTracker()
     Column(modifier = Modifier.fillMaxSize()) {
      Row(modifier = Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
       Text(user?.email ?: "Logged in", modifier = Modifier.weight(1f))
@@ -32,34 +35,63 @@ fun AuthGate(content: @Composable () -> Unit) {
  }
 }
 
+fun authErrorText(e: Exception?): String {
+ val code = (e as? FirebaseAuthException)?.errorCode ?: ""
+ val msg = e?.message ?: "Unknown error"
+ return when (code) {
+  "ERROR_OPERATION_NOT_ALLOWED", "ERROR_CONFIGURATION_NOT_FOUND" -> "Email/Password login Firebase Console-e ON kora nei. Admin: Firebase Console > Authentication > Sign-in method > Email/Password Enable korun. (" + code + ": " + msg + ")"
+  "ERROR_EMAIL_ALREADY_IN_USE" -> "Ei email diye account already ache. Login korun. (" + msg + ")"
+  "ERROR_WRONG_PASSWORD", "ERROR_INVALID_CREDENTIAL" -> "Password vul / wrong password. (" + msg + ")"
+  "ERROR_USER_NOT_FOUND" -> "Ei email-e account nei. Age Signup korun. (" + msg + ")"
+  "ERROR_WEAK_PASSWORD" -> "Password kompokkhe 6 character hote hobe. (" + msg + ")"
+  "ERROR_INVALID_EMAIL" -> "Sothik email din / invalid email. (" + msg + ")"
+  "ERROR_NETWORK_REQUEST_FAILED" -> "Internet connection check korun. (" + msg + ")"
+  else -> msg + if (code.isNotEmpty()) " (" + code + ")" else ""
+ }
+}
+
 @Composable
 fun LoginScreen(auth: FirebaseAuth) {
  var email by remember { mutableStateOf("") }
  var password by remember { mutableStateOf("") }
  var error by remember { mutableStateOf("") }
+ var info by remember { mutableStateOf("") }
  var loading by remember { mutableStateOf(false) }
+ var signupMode by remember { mutableStateOf(false) }
+ fun validate(): Boolean {
+  val em = email.trim()
+  if (em.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(em).matches()) { error = "Sothik email din / Enter a valid email"; return false }
+  if (password.length < 6) { error = "Password kompokkhe 6 character / Password must be at least 6 characters"; return false }
+  return true
+ }
  Column(modifier = Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
   Text("STARK ALL ITEM SHOP", style = MaterialTheme.typography.headlineMedium)
   Spacer(Modifier.height(8.dp))
-  Text("Login / Signup", style = MaterialTheme.typography.titleMedium)
+  Row {
+   Button(enabled = !loading, onClick = { signupMode = false; error = "" }, modifier = Modifier.weight(1f)) { Text(if (!signupMode) "✓ Login" else "Login") }
+   Spacer(Modifier.width(8.dp))
+   Button(enabled = !loading, onClick = { signupMode = true; error = "" }, modifier = Modifier.weight(1f)) { Text(if (signupMode) "✓ Signup" else "Signup") }
+  }
   Spacer(Modifier.height(16.dp))
-  OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+  OutlinedTextField(value = email, onValueChange = { email = it }, label = { Text("Email") }, singleLine = true, enabled = !loading, modifier = Modifier.fillMaxWidth())
   Spacer(Modifier.height(12.dp))
-  OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+  OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password (min 6)") }, singleLine = true, enabled = !loading, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
   if (error.isNotEmpty()) { Spacer(Modifier.height(12.dp)); Text(error, color = MaterialTheme.colorScheme.error) }
+  if (info.isNotEmpty()) { Spacer(Modifier.height(12.dp)); Text(info, color = MaterialTheme.colorScheme.primary) }
   Spacer(Modifier.height(20.dp))
+  if (loading) { CircularProgressIndicator(); Spacer(Modifier.height(12.dp)) }
   Button(enabled = !loading, modifier = Modifier.fillMaxWidth(), onClick = {
-   if (email.isBlank() || password.isBlank()) { error = "Enter email and password" } else {
-    loading = true; error = ""
-    auth.signInWithEmailAndPassword(email.trim(), password).addOnCompleteListener { task -> loading = false; if (!task.isSuccessful) error = task.exception?.message ?: "Login failed" }
-   }
-  }) { Text(if (loading) "Please wait..." else "Login") }
-  Spacer(Modifier.height(12.dp))
-  OutlinedButton(enabled = !loading, modifier = Modifier.fillMaxWidth(), onClick = {
-   if (email.isBlank() || password.isBlank()) { error = "Enter email and password" } else {
-    loading = true; error = ""
-    auth.createUserWithEmailAndPassword(email.trim(), password).addOnCompleteListener { task -> loading = false; if (!task.isSuccessful) error = task.exception?.message ?: "Signup failed" }
-   }
-  }) { Text("Signup") }
+   if (loading || !validate()) return@Button
+   loading = true; error = ""; info = ""
+   val task = if (signupMode) auth.createUserWithEmailAndPassword(email.trim(), password) else auth.signInWithEmailAndPassword(email.trim(), password)
+   task.addOnCompleteListener { t -> loading = false; if (!t.isSuccessful) error = authErrorText(t.exception) }
+  }) { Text(if (loading) "Please wait..." else if (signupMode) "Signup kore shop-e jan" else "Login kore shop-e jan") }
+  Spacer(Modifier.height(8.dp))
+  TextButton(enabled = !loading, onClick = {
+   val em = email.trim()
+   if (em.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(em).matches()) { error = "Age sothik email likhun / Enter valid email first"; return@TextButton }
+   loading = true; error = ""; info = ""
+   auth.sendPasswordResetEmail(em).addOnCompleteListener { t -> loading = false; if (t.isSuccessful) info = "Password reset email pathano hoyeche: " + em else error = authErrorText(t.exception) }
+  }) { Text("Forgot password? / Password vule gechen?") }
  }
 }

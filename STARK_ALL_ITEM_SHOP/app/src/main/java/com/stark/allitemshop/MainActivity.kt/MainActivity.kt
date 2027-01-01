@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.Query
 
 private data class Product(
@@ -212,21 +213,22 @@ fun StarkShopApp() {
                         Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("${order.customer} · ₹${order.total} (${order.status})", fontWeight = FontWeight.Bold, color = Forest)
+ AdminLocationInfo(order.id)
                                 Text("Phone: ${order.phone}", fontSize = 12.sp)
                                 Text("Address: ${order.address}", fontSize = 12.sp)
                                 Text("Items: ${order.itemsText}", fontSize = 12.sp, color = Color.DarkGray)
                                 Text("Payment: ${order.payment}", fontSize = 12.sp, color = Color.Gray)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(onClick = {
-                                        db.collection("orders").document(order.id).update("status", "Accepted")
+                                        db.collection("orders").document(order.id).update(mapOf("status" to "Accepted", "statusHistory" to com.google.firebase.firestore.FieldValue.arrayUnion(mapOf("status" to "Accepted", "time" to System.currentTimeMillis()))))
                                             .addOnFailureListener { e -> message = "Update failed: ${e.message}" }
                                     }) { Text("ACCEPT") }
                                     TextButton(onClick = {
-                                        db.collection("orders").document(order.id).update("status", "Delivered")
+                                        db.collection("orders").document(order.id).update(mapOf("status" to "Delivered", "statusHistory" to com.google.firebase.firestore.FieldValue.arrayUnion(mapOf("status" to "Delivered", "time" to System.currentTimeMillis()))))
                                             .addOnFailureListener { e -> message = "Update failed: ${e.message}" }
                                     }) { Text("DELIVERED") }
                                     TextButton(onClick = {
-                                        db.collection("orders").document(order.id).update("status", "Rejected")
+                                        db.collection("orders").document(order.id).update(mapOf("status" to "Rejected", "statusHistory" to com.google.firebase.firestore.FieldValue.arrayUnion(mapOf("status" to "Rejected", "time" to System.currentTimeMillis()))))
                                             .addOnFailureListener { e -> message = "Update failed: ${e.message}" }
                                     }) { Text("REJECT", color = Color.Red) }
                                 }
@@ -234,7 +236,8 @@ fun StarkShopApp() {
                         }
                     }
                 } else {
-                    item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Forest) }
+                    item { MyOrdersSection() }
+item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Forest) }
                     if (products.isEmpty()) {
                         item { Text("No products available right now.", color = Color.Gray) }
                     }
@@ -296,6 +299,9 @@ fun StarkShopApp() {
                                                     "items" to cart.toMap(),
                                                     "total" to total,
                                                     "status" to "New",
+ "customerUid" to (FirebaseAuth.getInstance().currentUser?.uid ?: ""),
+ "customerEmail" to (FirebaseAuth.getInstance().currentUser?.email ?: ""),
+ "statusHistory" to listOf(mapOf("status" to "New", "time" to System.currentTimeMillis())),
                                                     "createdAt" to System.currentTimeMillis()
                                                 )
                                             )
