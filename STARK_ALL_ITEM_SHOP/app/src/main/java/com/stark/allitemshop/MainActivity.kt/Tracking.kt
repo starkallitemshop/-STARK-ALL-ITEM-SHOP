@@ -74,9 +74,9 @@ fun MyOrdersSection() {
   onDispose { reg.remove() }
  }
  Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
-  Text("My Orders / Order History (আমার অর্ডার)", style = MaterialTheme.typography.titleLarge)
+  Text("My Orders / Order History ( )", style = MaterialTheme.typography.titleLarge)
   if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
-  if (orders.isEmpty()) Text("No orders yet / এখনো কোনো অর্ডার নেই")
+  if (orders.isEmpty()) Text("No orders yet /    ")
   for (o in orders) {
    Card(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
     Column(modifier = Modifier.padding(12.dp)) {

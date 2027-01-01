@@ -1,4 +1,5 @@
 package com.stark.allitemshop
+import androidx.compose.ui.graphics.asImageBitmap
 
 import android.os.Bundle
 import androidx.compose.ui.platform.LocalContext
@@ -36,10 +37,12 @@ private data class Product(
     val id: String = "",
     val name: String = "",
     val price: Int = 0,
-    val detail: String = ""
-, val imageUrl: String = "")
-@Composable fun ProductPhoto(imageUrl: String, sizeDp: Int = 72) {
- if (imageUrl.isNotBlank()) AsyncImage(model = imageUrl, contentDescription = "Product photo", modifier = Modifier.size(sizeDp.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE8E8E8)), contentScale = ContentScale.Crop)
+    val detail: String = "", val stock: Long = 0
+, val imageUrl: String = "", val imageBase64: String = "")
+@Composable fun ProductPhoto(imageUrl: String, sizeDp: Int = 72, imageBase64: String = "") {
+ val bmp = remember(imageBase64) { try { if (imageBase64.isBlank()) null else { val bytes = android.util.Base64.decode(imageBase64, android.util.Base64.DEFAULT); android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) } } catch (e: Exception) { null } }
+ if (bmp != null) androidx.compose.foundation.Image(bitmap = bmp.asImageBitmap(), contentDescription = "Product photo", modifier = Modifier.size(sizeDp.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE8E8E8)), contentScale = ContentScale.Crop)
+ else if (imageUrl.isNotBlank()) AsyncImage(model = imageUrl, contentDescription = "Product photo", modifier = Modifier.size(sizeDp.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE8E8E8)), contentScale = ContentScale.Crop)
  else Box(Modifier.size(sizeDp.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE8E8E8)), contentAlignment = Alignment.Center) { Text("No photo", style = MaterialTheme.typography.bodySmall) }
 }
 
@@ -76,12 +79,11 @@ fun StarkShopApp() {
     var newName by remember { mutableStateOf("") }
     var newPrice by remember { mutableStateOf("") }
     var newDetail by remember { mutableStateOf("") }
- var newImageUrl by remember { mutableStateOf("") }
+ var newImageUrl by remember { mutableStateOf("") }; var newImageBase64 by remember { mutableStateOf("") }; val pickerCtx = LocalContext.current
  var uploadingImage by remember { mutableStateOf(false) }
  val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-  if (uri != null) { uploadingImage = true; val ref = FirebaseStorage.getInstance().reference.child("product_images/" + UUID.randomUUID() + ".jpg")
-   ref.putFile(uri).addOnSuccessListener { ref.downloadUrl.addOnSuccessListener { url -> newImageUrl = url.toString(); uploadingImage = false; Unit }.addOnFailureListener { uploadingImage = false; Unit } }.addOnFailureListener { e -> uploadingImage = false; Unit } }
- }
+ if (uri != null) { uploadingImage = true; try { val input = pickerCtx.contentResolver.openInputStream(uri); var bmp = android.graphics.BitmapFactory.decodeStream(input); input?.close(); val scale = minOf(1f, 800f / maxOf(bmp.width, bmp.height)); if (scale < 1f) bmp = android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width*scale).toInt(), (bmp.height*scale).toInt(), true); var quality = 80; var encoded = ""; do { val out = java.io.ByteArrayOutputStream(); bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out); encoded = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP); quality -= 15 } while (encoded.length > 700000 && quality > 10); newImageBase64 = encoded; newImageUrl = ""; newImageBase64 = "" } catch (e: Exception) { }; uploadingImage = false }
+}
     var customer by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
@@ -105,8 +107,8 @@ fun StarkShopApp() {
                             is String -> rawPrice.toIntOrNull()
                             else -> null
                         } ?: return@mapNotNull null
-                        val detail = doc.getString("description") ?: ""; val imageUrl = doc.getString("imageUrl") ?: ""
-                        Product(doc.id, name, price, detail, imageUrl)
+                        val detail = doc.getString("description") ?: ""; val imageUrl = doc.getString("imageUrl") ?: ""; val imageBase64 = doc.getString("imageBase64") ?: ""
+                        Product(doc.id, name, price, detail, doc.getLong("stock") ?: 0, imageUrl, imageBase64)
                     }
                 }
             }
@@ -147,13 +149,15 @@ fun StarkShopApp() {
 
     val total = products.sumOf { it.price * (cart[it.name] ?: 0) }
 
-    MaterialTheme(colorScheme = lightColorScheme(primary = Forest, secondary = Gold)) {
- var tab by remember { mutableStateOf("Home") }; var showRecords by remember { mutableStateOf(false) }
+    NotificationWatcher(db, FirebaseAuth.getInstance().currentUser?.email ?: "", isAdmin); LaunchedEffect(Unit) { val u = FirebaseAuth.getInstance().currentUser; if (u != null) { val ref = db.collection("users").document(u.uid); ref.get().addOnSuccessListener { doc -> val data = mutableMapOf<String, Any>("email" to (u.email ?: ""), "uid" to u.uid, "referralCode" to referralCodeFor(u.uid, u.email ?: "")); if (!doc.exists()) data["createdAt"] = System.currentTimeMillis(); ref.set(data, com.google.firebase.firestore.SetOptions.merge()) } } }
+ MaterialTheme(colorScheme = lightColorScheme(primary = Forest, secondary = Gold)) {
+ var tab by remember { mutableStateOf("Home") }; var search by remember { mutableStateOf("") }; var showRecords by remember { mutableStateOf(false) }
  val prefsCtx = LocalContext.current; val prefs = remember { prefsCtx.getSharedPreferences("stark", 0) }; var dark by remember { mutableStateOf(prefs.getBoolean("dark", false)) }
  LaunchedEffect(tab) { adminMode = (tab == "Admin") }
- MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
-        Scaffold(bottomBar = { NavigationBar {
+ MaterialTheme(colorScheme = if (dark) darkColorScheme(primary = Color(0xFFFF5A36), background = Color(0xFF0F172A), surface = Color(0xFF1E293B)) else lightColorScheme(primary = Color(0xFFFF5A36), background = Color(0xFFF8F9FA), surface = Color.White, onSurface = Color(0xFF1E293B), onBackground = Color(0xFF1E293B))) {
+        Scaffold(bottomBar = { NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
  NavigationBarItem(selected = tab == "Home", onClick = { tab = "Home" }, icon = { Text("🏠") }, label = { Text("Home") })
+ NavigationBarItem(selected = tab == "Cart", onClick = { tab = "Cart" }, icon = { Text("🛒") }, label = { Text("Cart (${cart.values.sum()})") })
  NavigationBarItem(selected = tab == "History", onClick = { tab = "History" }, icon = { Text("🧾") }, label = { Text("History") })
  NavigationBarItem(selected = tab == "Referral", onClick = { tab = "Referral" }, icon = { Text("🎁") }, label = { Text("Referral") })
  NavigationBarItem(selected = tab == "Settings", onClick = { tab = "Settings" }, icon = { Text("⚙") }, label = { Text("Settings") })
@@ -190,9 +194,9 @@ fun StarkShopApp() {
                                 OutlinedTextField(newDetail, { newDetail = it }, label = { Text("Short description") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
 
  OutlinedTextField(newImageUrl, { newImageUrl = it }, label = { Text("Product photo URL (optional)") }, modifier = Modifier.fillMaxWidth())
- if (newImageUrl.isNotBlank()) ProductPhoto(newImageUrl, 120)
- OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !uploadingImage, modifier = Modifier.fillMaxWidth()) { Text(if (uploadingImage) "Uploading photo..." else "Pick photo from gallery") }
- Text("Gallery upload uses Firebase Storage if enabled; otherwise paste a photo URL above.", style = MaterialTheme.typography.bodySmall)
+ if (newImageUrl.isNotBlank() || newImageBase64.isNotBlank()) ProductPhoto(newImageUrl, 120, newImageBase64)
+ OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !uploadingImage, modifier = Modifier.fillMaxWidth()) { Text(if (uploadingImage) "Uploading photo..." else "Pick Photo") }
+ Text("Pick a photo from your gallery, or paste a photo URL above.", style = MaterialTheme.typography.bodySmall)
                                 Button(onClick = {
                                     val price = newPrice.toIntOrNull()
                                     if (newName.isNotBlank() && price != null && price > 0) {
@@ -200,7 +204,7 @@ fun StarkShopApp() {
                                             hashMapOf(
                                                 "name" to newName.trim(),
                                                 "price" to price,
-                                                "description" to newDetail.trim().ifBlank { "Available in shop" }, "imageUrl" to newImageUrl.trim(),
+                                                "description" to newDetail.trim().ifBlank { "Available in shop" }, "imageUrl" to newImageUrl.trim(), "imageBase64" to newImageBase64,
                                                 "stock" to 10
                                             )
                                         ).addOnSuccessListener {
@@ -226,7 +230,7 @@ fun StarkShopApp() {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            ProductPhoto(product.imageUrl); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) {
+                            ProductPhoto(product.imageUrl, 72, product.imageBase64); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) {
                                 Text(product.name, fontWeight = FontWeight.Bold)
                                 Text("₹${product.price}", color = Forest)
                             }
@@ -274,12 +278,12 @@ fun StarkShopApp() {
                     
 
 
-if (tab == "History") { item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { HistoryScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: ""); if (isAdmin) { Button(onClick = { showRecords = !showRecords }, Modifier.fillMaxWidth()) { Text("Your Record") }; if (showRecords) RecordsScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: "") } } } }
+if (tab == "History") { item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { HistoryScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: "") { d -> val items=d["items"] as? Map<*,*>; items?.forEach{(k,v)->cart=cart+(k.toString() to ((cart[k.toString()]?:0)+((v as? Number)?.toInt()?:1)))}; tab="Cart" }; if (isAdmin) { Button(onClick = { showRecords = !showRecords }, Modifier.fillMaxWidth()) { Text("Your Record") }; if (showRecords) RecordsScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: "") } } } } }
 if (tab == "Referral") { item { ReferralsScreen(db, FirebaseAuth.getInstance().currentUser?.uid ?: "", FirebaseAuth.getInstance().currentUser?.email ?: "") } }
 if (tab == "Settings") { item { SettingsScreen(FirebaseAuth.getInstance().currentUser?.email ?: "", dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }, { FirebaseAuth.getInstance().signOut() }) } }
-if (tab == "Admin" && isAdmin) { item { RecordsScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: "") } }
+if (tab == "Admin" && isAdmin) { item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { UsersDashboard(db); RecordsScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: "") } }
 if (tab == "Home") {
-item { SaleBanner() }; item { ReferralSection(db, FirebaseAuth.getInstance().currentUser?.uid ?: "", FirebaseAuth.getInstance().currentUser?.email ?: "") }; item { if (isAdmin) AdminRecordsSection(db, FirebaseAuth.getInstance().currentUser?.email ?: "") }; item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Forest) }
+item { HomeHeader(cart.values.sum()) { tab = "Cart" } }; item { OutlinedTextField(search, { search = it }, label = { Text("Search products") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) }; item { SaleBanner() }; item { CategoryTiles { search = if (it == "Offers") "" else it } };  item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Forest) }
                     if (products.isEmpty()) {
                         item { Text("No products available right now.", color = Color.Gray) }
                     }
@@ -290,10 +294,10 @@ item { SaleBanner() }; item { ReferralSection(db, FirebaseAuth.getInstance().cur
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                ProductPhoto(product.imageUrl); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) {
+                                ProductPhoto(product.imageUrl, 72, product.imageBase64); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) {
                                     Text(product.name, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                                     Text(product.detail, color = Color.Gray, fontSize = 12.sp)
-                                    Text("₹${product.price}", color = Forest, fontWeight = FontWeight.Bold)
+                                    Text("₹${product.price}", color = Forest, fontWeight = FontWeight.Bold); Text("Stock: ${product.stock}"); Button(onClick = { cart = cart + (product.name to ((cart[product.name] ?: 0) + 1)) }) { Text("Add to Cart") }
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = {
@@ -308,10 +312,11 @@ item { SaleBanner() }; item { ReferralSection(db, FirebaseAuth.getInstance().cur
                             }
                         }
                     }
+ }; if (tab == "Cart") {
                     item {
                         Card(shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("7 km er moddhe delivery • Delivery within 7 km", fontWeight = FontWeight.Bold); Text("Your order", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text("Cart", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold); if (cart.isEmpty()) Text("Your cart is empty. Add products from Home."); cart.entries.forEach { (name, qty) -> val prod = products.firstOrNull { it.name == name }; Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(name, fontWeight = FontWeight.Bold); Text("₹${prod?.price ?: 0} x $qty = ₹${(prod?.price ?: 0) * qty}") }; OutlinedButton(onClick = { val q = qty - 1; cart = if (q <= 0) cart - name else cart + (name to q) }) { Text("-") }; Text(" $qty ", fontWeight = FontWeight.Bold); OutlinedButton(onClick = { cart = cart + (name to qty + 1) }) { Text("+") } } }; Text("Delivery within 7 km", fontWeight = FontWeight.Bold); Text("Your order", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                                 Text("Items: ${cart.values.sum()}   ·   Total: ₹$total", fontWeight = FontWeight.Bold)
                                 OutlinedTextField(customer, { customer = it }, label = { Text("Your name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(phone, { phone = it }, label = { Text("Phone number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -349,7 +354,7 @@ item { SaleBanner() }; item { ReferralSection(db, FirebaseAuth.getInstance().cur
                                             )
                                             .addOnSuccessListener {
                                                 message = "Order placed successfully! ID: ${it.id}"
-                                                cart = emptyMap()
+                                                cart = emptyMap(); tab = "History"
                                                 customer = ""
                                                 phone = ""
                                                 address = ""
@@ -370,7 +375,7 @@ item { SaleBanner() }; item { ReferralSection(db, FirebaseAuth.getInstance().cur
                         }
                     }
                 }
-                item { ContactUsSection() }; item { DisclaimerSection() }; item { Spacer(Modifier.height(22.dp)) } }
+                }; if (tab == "Home") { item { ContactUsSection() }; item { DisclaimerSection() }; item { Spacer(Modifier.height(22.dp)) } }
             }
         }
     }

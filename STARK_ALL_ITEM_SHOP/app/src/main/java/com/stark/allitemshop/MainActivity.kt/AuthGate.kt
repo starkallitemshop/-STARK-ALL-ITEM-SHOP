@@ -26,10 +26,7 @@ fun AuthGate(content: @Composable () -> Unit) {
    if (user == null) { LoginScreen(auth) } else {
     LocationTracker()
     Column(modifier = Modifier.fillMaxSize()) {
-     Row(modifier = Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-      Text(user?.email ?: "Logged in", modifier = Modifier.weight(1f))
-      Button(onClick = { auth.signOut() }) { Text("Logout") }
-     }
+     
      Box(modifier = Modifier.weight(1f)) { content() }
     }
    }
