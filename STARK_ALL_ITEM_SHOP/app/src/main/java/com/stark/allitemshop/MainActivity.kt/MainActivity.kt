@@ -252,7 +252,7 @@ if (adminSection == "Orders") { item { Row(horizontalArrangement = Arrangement.s
  AdminLocationInfo(order.id)
                                 Text("Phone: ${order.phone}", fontSize = 12.sp)
                                 Text("Address: ${order.address}", fontSize = 12.sp)
-                                Text("Items: ${order.itemsText}", fontSize = 12.sp, color = Color.DarkGray)
+                                BillDetailsCard(total); Text("Items: ${order.itemsText}", fontSize = 12.sp, color = Color.DarkGray)
                                 Text("Payment: ${order.payment}", fontSize = 12.sp, color = Color.Gray)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(onClick = {
