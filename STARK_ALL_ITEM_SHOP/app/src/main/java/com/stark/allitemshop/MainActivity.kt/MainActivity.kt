@@ -1,4 +1,6 @@
 package com.stark.allitemshop
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.asImageBitmap
 
 import android.os.Bundle
@@ -163,7 +165,7 @@ fun StarkShopApp() {
  NavigationBarItem(selected = tab == "Settings", onClick = { tab = "Settings"; adminMode = false }, icon = { Text("⚙") }, label = { Text("Settings") })
  if (isAdmin) NavigationBarItem(selected = tab == "Admin", onClick = { tab = "Admin"; adminMode = true }, icon = { Text("🛠") }, label = { Text("Admin") })
  } }, containerColor = Color(0xFFF6F5EF), content = { padding ->
-            LazyColumn(
+            if (tab == "Home") { Column(Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) { HomeHeader(cart.values.sum()) { tab = "Cart"; adminMode = false }; OutlinedTextField(search, { search = it }, label = { Text("Search products") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50.dp), singleLine = true); SaleBanner(); CategoryTiles { search = it }; Text("Products (" + products.size + ")", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF1E293B)); if (products.isEmpty()) { Text("No products loaded yet. Please wait, check internet, or Admin add product.", color = Color(0xFF64748B)) }; products.filter { search.isBlank() || it.name.contains(search, true) || it.detail.contains(search, true) }.forEach { product -> Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White), modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { ProductPhoto(product.imageUrl, 180, product.imageBase64); Text(product.name, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = Color(0xFF1E293B)); if (product.detail.isNotBlank()) Text(product.detail, color = Color(0xFF64748B)); Text("₹" + product.price, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF10B981)); Text("Stock: " + product.stock); Button(onClick = { cart = cart + (product.name to ((cart[product.name] ?: 0) + 1)) }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF5A36))) { Text("Add to Cart") } } } }; Spacer(Modifier.height(24.dp)) } } else LazyColumn(
                 Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -365,7 +367,7 @@ item { HomeHeader(cart.values.sum()) { tab = "Cart"; adminMode = false } }; item
                 }
                 }; if (tab == "Home") { ; item { Spacer(Modifier.height(22.dp)) } }
         }
-      }
+    }
 )
   }
 }
