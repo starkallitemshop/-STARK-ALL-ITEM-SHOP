@@ -254,7 +254,7 @@ if (adminSection == "Orders") { item { Row(horizontalArrangement = Arrangement.s
  AdminLocationInfo(order.id)
                                 Text("Phone: ${order.phone}", fontSize = 12.sp)
                                 Text("Address: ${order.address}", fontSize = 12.sp)
-                                BillDetailsCard(total); V14CartExtras(total); Text("Items: ${order.itemsText}", fontSize = 12.sp, color = Color.DarkGray)
+                                Text("Items: ${order.itemsText}", fontSize = 12.sp, color = Color.DarkGray)
                                 Text("Payment: ${order.payment}", fontSize = 12.sp, color = Color.Gray)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(onClick = {
@@ -317,7 +317,7 @@ item { HomeHeader(cart.values.sum()) { tab = "Cart"; adminMode = false } }; item
                         Card(shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Cart", fontSize = 24.sp, fontWeight = FontWeight.ExtraBold); if (cart.isEmpty()) Text("Your cart is empty. Add products from Home."); Button(onClick = { tab = "Home"; adminMode = false }) { Text("Shop Now") }; cart.entries.forEach { (name, qty) -> val prod = products.firstOrNull { it.name == name }; Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(name, fontWeight = FontWeight.Bold); Text("₹${prod?.price ?: 0} x $qty = ₹${(prod?.price ?: 0) * qty}") }; OutlinedButton(onClick = { val q = qty - 1; cart = if (q <= 0) cart - name else cart + (name to q) }) { Text("-") }; Text(" $qty ", fontWeight = FontWeight.Bold); OutlinedButton(onClick = { cart = cart + (name to qty + 1) }) { Text("+") } } }; Text("Delivery within 7 km", fontWeight = FontWeight.Bold); Text("Your order", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                                Text("Items: ${cart.values.sum()}   ·   Total: ₹$total", fontWeight = FontWeight.Bold)
+                                BillDetailsCard(total); V14CartExtras(total); Text("Items: ${cart.values.sum()}   ·   Total: ₹$total", fontWeight = FontWeight.Bold)
                                 OutlinedTextField(customer, { customer = it }, label = { Text("Your name (required)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(phone, { phone = it }, label = { Text("Phone number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(address, { address = it }, label = { Text("Delivery address") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
@@ -344,7 +344,7 @@ item { HomeHeader(cart.values.sum()) { tab = "Cart"; adminMode = false } }; item
                                                     "address" to address.trim(),
                                                     "payment" to payment,
                                                     "items" to cart.toMap(),
-                                                    "total" to total,
+                                                    "total" to total, "couponCode" to (prefs.getString("coupon", "") ?: ""), "discount" to (when ((prefs.getString("coupon", "") ?: "").uppercase()) { "STARK10" -> total / 10; "FIRST50" -> if (total >= 299) 50 else 0; else -> 0 }), "payableTotal" to (total - (when ((prefs.getString("coupon", "") ?: "").uppercase()) { "STARK10" -> total / 10; "FIRST50" -> if (total >= 299) 50 else 0; else -> 0 })), "deliverySlot" to (prefs.getString("slot", "As soon as possible") ?: ""),
                                                     "status" to "New",
  "customerUid" to (FirebaseAuth.getInstance().currentUser?.uid ?: ""),
  "customerEmail" to (FirebaseAuth.getInstance().currentUser?.email ?: ""),
