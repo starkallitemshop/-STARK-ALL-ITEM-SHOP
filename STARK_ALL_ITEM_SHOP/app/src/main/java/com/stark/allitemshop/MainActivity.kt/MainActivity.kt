@@ -82,7 +82,7 @@ fun StarkShopApp() {
  var newImageUrl by remember { mutableStateOf("") }; var newImageBase64 by remember { mutableStateOf("") }; val pickerCtx = LocalContext.current
  var uploadingImage by remember { mutableStateOf(false) }
  val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
- if (uri != null) { uploadingImage = true; try { val input = pickerCtx.contentResolver.openInputStream(uri); var bmp = android.graphics.BitmapFactory.decodeStream(input); input?.close(); val scale = minOf(1f, 800f / maxOf(bmp.width, bmp.height)); if (scale < 1f) bmp = android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width*scale).toInt(), (bmp.height*scale).toInt(), true); var quality = 80; var encoded = ""; do { val out = java.io.ByteArrayOutputStream(); bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out); encoded = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP); quality -= 15 } while (encoded.length > 700000 && quality > 10); newImageBase64 = encoded; newImageUrl = ""; newImageBase64 = "" } catch (e: Exception) { }; uploadingImage = false }
+ if (uri != null) { uploadingImage = true; try { val input = pickerCtx.contentResolver.openInputStream(uri); var bmp = android.graphics.BitmapFactory.decodeStream(input); input?.close(); val scale = minOf(1f, 800f / maxOf(bmp.width, bmp.height)); if (scale < 1f) bmp = android.graphics.Bitmap.createScaledBitmap(bmp, (bmp.width*scale).toInt(), (bmp.height*scale).toInt(), true); var quality = 80; var encoded = ""; do { val out = java.io.ByteArrayOutputStream(); bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out); encoded = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP); quality -= 15 } while (encoded.length > 500000 && quality > 10); newImageBase64 = encoded; newImageUrl = ""; newImageBase64 = "" } catch (e: Exception) { }; uploadingImage = false }
 }
     var customer by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -162,19 +162,7 @@ fun StarkShopApp() {
  NavigationBarItem(selected = tab == "Referral", onClick = { tab = "Referral" }, icon = { Text("🎁") }, label = { Text("Referral") })
  NavigationBarItem(selected = tab == "Settings", onClick = { tab = "Settings" }, icon = { Text("⚙") }, label = { Text("Settings") })
  if (isAdmin) NavigationBarItem(selected = tab == "Admin", onClick = { tab = "Admin" }, icon = { Text("🛠") }, label = { Text("Admin") })
- } }, containerColor = Color(0xFFF6F5EF), topBar = {
-            Column(Modifier.fillMaxWidth().background(Forest).padding(18.dp)) {
-                Text("STARK", color = Gold, fontSize = 27.sp, fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                Text("ALL ITEM SHOP  ·  EVERYTHING YOU NEED", color = Color.White, fontSize = 11.sp, letterSpacing = 1.sp)
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
- if (isAdmin) { Text(if (adminMode) "ADMIN PANEL" else "SHOP", color = Color.White, fontWeight = FontWeight.Bold); TextButton(onClick = { adminMode = !adminMode }) { Text(if (adminMode) "Shop" else "Admin", color = Gold) } }
-                    }
-                }
-        }) { padding ->
+ } }, containerColor = Color(0xFFF6F5EF), content = { padding ->
             LazyColumn(
                 Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -375,9 +363,10 @@ item { HomeHeader(cart.values.sum()) { tab = "Cart" } }; item { OutlinedTextFiel
                         }
                     }
                 }
-                }; if (tab == "Home") { item { ContactUsSection() }; item { DisclaimerSection() }; item { Spacer(Modifier.height(22.dp)) } }
-            }
+                }; if (tab == "Home") { ; item { Spacer(Modifier.height(22.dp)) } }
         }
-    }
+      }
+)
+  }
 }
 }

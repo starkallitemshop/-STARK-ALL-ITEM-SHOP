@@ -119,7 +119,7 @@ fun CustomerCareSection() {
  val context = LocalContext.current
  Card(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
   Column(modifier = Modifier.padding(12.dp)) {
-   Text("Customer Care", style = MaterialTheme.typography.titleLarge)
+   Text("Contact Us", style = MaterialTheme.typography.titleLarge)
    Text("Phone: 7001860036")
    Row {
     Button(onClick = { try { context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:7001860036"))) } catch (e: Exception) { } }, modifier = Modifier.weight(1f)) { Text("Call 7001860036") }
