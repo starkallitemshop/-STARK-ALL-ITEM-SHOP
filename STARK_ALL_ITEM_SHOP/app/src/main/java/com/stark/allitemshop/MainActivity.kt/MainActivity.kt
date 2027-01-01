@@ -218,7 +218,6 @@ OutlinedTextField(newMrp, { newMrp = it }, label = { Text("MRP (optional)") }, m
 
 }
 if (adminSection == "Products") {
-}
                     item { Text("All Products (${products.size})", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Forest) }
                     items(products, key = { it.id }) { product ->
                         Row(
@@ -240,6 +239,7 @@ if (adminSection == "Products") {
                         }
                     }
 
+}
 if (adminSection == "Orders") { item { Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("New", "Accepted", "Cancelled", "Delivered").forEach { s -> if (orderSection == s) Button(onClick = { orderSection = s }) { Text(s) } else OutlinedButton(onClick = { orderSection = s }) { Text(s) } } } }; 
                     item {
                         Spacer(Modifier.height(6.dp))
@@ -276,10 +276,10 @@ if (adminSection == "Orders") { item { Row(horizontalArrangement = Arrangement.s
 
 
 }
-if (tab == "History") { item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { DeliveryLocationCard(db); HistoryScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: "") { d -> val items=d["items"] as? Map<*,*>; items?.forEach{(k,v)->cart=cart+(k.toString() to ((cart[k.toString()]?:0)+((v as? Number)?.toInt()?:1)))}; tab="Cart" }; if (isAdmin) { Button(onClick = { showRecords = !showRecords }, Modifier.fillMaxWidth()) { Text("Your Record") }; if (showRecords) RecordsScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: "") } } } } }
+if (tab == "History") { item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { CustomerDeliveryCard(db, FirebaseAuth.getInstance().currentUser?.email ?: ""); HistoryScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: "") { d -> val items=d["items"] as? Map<*,*>; items?.forEach{(k,v)->cart=cart+(k.toString() to ((cart[k.toString()]?:0)+((v as? Number)?.toInt()?:1)))}; tab="Cart" }; if (isAdmin) { Button(onClick = { showRecords = !showRecords }, Modifier.fillMaxWidth()) { Text("Your Record") }; if (showRecords) RecordsScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: "") } } } } }
 if (tab == "Referral") { item { ReferralsScreen(db, FirebaseAuth.getInstance().currentUser?.uid ?: "", FirebaseAuth.getInstance().currentUser?.email ?: "") } }
 if (tab == "Settings") { item { SettingsScreen(FirebaseAuth.getInstance().currentUser?.email ?: "", dark, { dark = it; prefs.edit().putBoolean("dark", it).apply() }, { FirebaseAuth.getInstance().signOut() }) } }
-if (tab == "Admin" && isAdmin) { item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { UsersDashboard(db); RecordsScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: "") } }
+if (tab == "Admin" && isAdmin && adminSection == "Records") { item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { UsersDashboard(db); RecordsScreen(db, FirebaseAuth.getInstance().currentUser?.email ?: "") } }
 if (tab == "Home") {
 item { HomeHeader(cart.values.sum()) { tab = "Cart"; adminMode = false } }; item { OutlinedTextField(search, { search = it }, label = { Text("Search products") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) }; item { SaleBanner() }; item { CategoryTiles { search = if (it == "Offers") "" else it } };  item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Forest) }
                     if (products.isEmpty()) {

@@ -11,8 +11,8 @@ defaultConfig {
 applicationId = "com.stark.allitemshop"
 minSdk = 24
 targetSdk = 35
-versionCode = 10
-versionName = "v10"
+versionCode = 12
+versionName = "v12"
 }
 buildFeatures {
 compose = true
