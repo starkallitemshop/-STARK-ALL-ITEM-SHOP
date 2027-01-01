@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.email == 'romeosarkar2000@gmail.com'; }
+    match /products/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /settings/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /orders/{id} { allow create: if signedIn(); allow read, update, delete: if isAdmin() || (signedIn() && (resource.data.customerUid == request.auth.uid || resource.data.customerEmail == request.auth.token.email)); }
+    match /users/{id} { allow read, write: if isAdmin() || (signedIn() && request.auth.uid == id); }
+    match /referrals/{id} { allow create: if signedIn(); allow read, update, delete: if isAdmin() || signedIn(); }
+    match /delivery_location/{id} { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /{collection}/{id} { allow create: if signedIn() && collection in ['return_requests','cancel_requests','subscriptions','account_delete_requests','activity_log','deleted_orders']; allow read, update, delete: if isAdmin(); }
+  }
+}
