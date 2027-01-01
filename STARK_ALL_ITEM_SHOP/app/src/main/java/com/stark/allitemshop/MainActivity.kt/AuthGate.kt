@@ -9,6 +9,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 
 @Composable
 fun AuthGate(content: @Composable () -> Unit) {
@@ -54,6 +56,7 @@ fun authErrorText(e: Exception?): String {
 fun LoginScreen(auth: FirebaseAuth) {
  var email by remember { mutableStateOf("") }
  var password by remember { mutableStateOf("") }
+ var referralCode by remember { mutableStateOf("") }
  var error by remember { mutableStateOf("") }
  var info by remember { mutableStateOf("") }
  var loading by remember { mutableStateOf(false) }
@@ -78,13 +81,14 @@ fun LoginScreen(auth: FirebaseAuth) {
   OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password (min 6)") }, singleLine = true, enabled = !loading, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
   if (error.isNotEmpty()) { Spacer(Modifier.height(12.dp)); Text(error, color = MaterialTheme.colorScheme.error) }
   if (info.isNotEmpty()) { Spacer(Modifier.height(12.dp)); Text(info, color = MaterialTheme.colorScheme.primary) }
-  Spacer(Modifier.height(20.dp))
+  if (signupMode) OutlinedTextField(referralCode, { referralCode = it }, label = { Text("Referral Code (optional)") }, modifier = Modifier.fillMaxWidth())
+ Spacer(Modifier.height(20.dp))
   if (loading) { CircularProgressIndicator(); Spacer(Modifier.height(12.dp)) }
   Button(enabled = !loading, modifier = Modifier.fillMaxWidth(), onClick = {
    if (loading || !validate()) return@Button
    loading = true; error = ""; info = ""
    val task = if (signupMode) auth.createUserWithEmailAndPassword(email.trim(), password) else auth.signInWithEmailAndPassword(email.trim(), password)
-   task.addOnCompleteListener { t -> loading = false; if (!t.isSuccessful) error = authErrorText(t.exception) }
+   task.addOnCompleteListener { t -> loading = false; if (signupMode && t.isSuccessful && referralCode.isNotBlank()) { val fdb = FirebaseFirestore.getInstance(); val code = referralCode.trim().uppercase(); fdb.collection("users").document(auth.currentUser?.uid ?: "").set(mapOf("email" to email.trim(), "referredBy" to code), com.google.firebase.firestore.SetOptions.merge()); fdb.collection("referrals").add(mapOf("referrerCode" to code, "newUserEmail" to email.trim(), "time" to System.currentTimeMillis(), "status" to "Pending", "gift" to "")) }; if (!t.isSuccessful) error = authErrorText(t.exception) }
   }) { Text(if (loading) "Please wait..." else if (signupMode) "Signup kore shop-e jan" else "Login kore shop-e jan") }
   Spacer(Modifier.height(8.dp))
   TextButton(enabled = !loading, onClick = {

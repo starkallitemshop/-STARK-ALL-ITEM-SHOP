@@ -1,6 +1,16 @@
 package com.stark.allitemshop
 
 import android.os.Bundle
+import java.util.UUID
+import com.google.firebase.storage.FirebaseStorage
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -21,11 +31,16 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.Query
 
 private data class Product(
+
     val id: String = "",
     val name: String = "",
     val price: Int = 0,
     val detail: String = ""
-)
+, val imageUrl: String = "")
+@Composable fun ProductPhoto(imageUrl: String, sizeDp: Int = 72) {
+ if (imageUrl.isNotBlank()) AsyncImage(model = imageUrl, contentDescription = "Product photo", modifier = Modifier.size(sizeDp.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE8E8E8)), contentScale = ContentScale.Crop)
+ else Box(Modifier.size(sizeDp.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE8E8E8)), contentAlignment = Alignment.Center) { Text("No photo", style = MaterialTheme.typography.bodySmall) }
+}
 
 private data class ShopOrder(
     val id: String = "",
@@ -44,7 +59,7 @@ private val Gold = Color(0xFFE7C78A)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { AuthGate { StarkShopApp() } }
+        setContent { var showSplash by remember { mutableStateOf(true) }; LaunchedEffect(Unit) { kotlinx.coroutines.delay(1800); showSplash = false }; if (showSplash) SplashScreen() else  AuthGate { StarkShopApp() } }
     }
 }
 
@@ -60,6 +75,12 @@ fun StarkShopApp() {
     var newName by remember { mutableStateOf("") }
     var newPrice by remember { mutableStateOf("") }
     var newDetail by remember { mutableStateOf("") }
+ var newImageUrl by remember { mutableStateOf("") }
+ var uploadingImage by remember { mutableStateOf(false) }
+ val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+  if (uri != null) { uploadingImage = true; val ref = FirebaseStorage.getInstance().reference.child("product_images/" + UUID.randomUUID() + ".jpg")
+   ref.putFile(uri).addOnSuccessListener { ref.downloadUrl.addOnSuccessListener { url -> newImageUrl = url.toString(); uploadingImage = false; Unit }.addOnFailureListener { uploadingImage = false; Unit } }.addOnFailureListener { e -> uploadingImage = false; Unit } }
+ }
     var customer by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
@@ -83,8 +104,8 @@ fun StarkShopApp() {
                             is String -> rawPrice.toIntOrNull()
                             else -> null
                         } ?: return@mapNotNull null
-                        val detail = doc.getString("description") ?: ""
-                        Product(doc.id, name, price, detail)
+                        val detail = doc.getString("description") ?: ""; val imageUrl = doc.getString("imageUrl") ?: ""
+                        Product(doc.id, name, price, detail, imageUrl)
                     }
                 }
             }
@@ -156,6 +177,11 @@ fun StarkShopApp() {
                                 OutlinedTextField(newName, { newName = it }, label = { Text("Product name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(newPrice, { newPrice = it }, label = { Text("Price (₹)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(newDetail, { newDetail = it }, label = { Text("Short description") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+
+ OutlinedTextField(newImageUrl, { newImageUrl = it }, label = { Text("Product photo URL (optional)") }, modifier = Modifier.fillMaxWidth())
+ if (newImageUrl.isNotBlank()) ProductPhoto(newImageUrl, 120)
+ OutlinedButton(onClick = { imagePicker.launch("image/*") }, enabled = !uploadingImage, modifier = Modifier.fillMaxWidth()) { Text(if (uploadingImage) "Uploading photo..." else "Pick photo from gallery") }
+ Text("Gallery upload uses Firebase Storage if enabled; otherwise paste a photo URL above.", style = MaterialTheme.typography.bodySmall)
                                 Button(onClick = {
                                     val price = newPrice.toIntOrNull()
                                     if (newName.isNotBlank() && price != null && price > 0) {
@@ -163,12 +189,12 @@ fun StarkShopApp() {
                                             hashMapOf(
                                                 "name" to newName.trim(),
                                                 "price" to price,
-                                                "description" to newDetail.trim().ifBlank { "Available in shop" },
+                                                "description" to newDetail.trim().ifBlank { "Available in shop" }, "imageUrl" to newImageUrl.trim(),
                                                 "stock" to 10
                                             )
                                         ).addOnSuccessListener {
-                                            newName = ""; newPrice = ""; newDetail = ""
-                                            message = "Product saved to Firestore!"
+                                            newName = ""; newPrice = ""; newDetail = ""; newImageUrl = ""
+                                            logActivity(db, FirebaseAuth.getInstance().currentUser?.email ?: "", "Product Added", newName); message = "Product saved to Firestore!"
                                         }.addOnFailureListener { e ->
                                             message = "Add failed: ${e.message}"
                                         }
@@ -189,7 +215,7 @@ fun StarkShopApp() {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column(Modifier.weight(1f)) {
+                            ProductPhoto(product.imageUrl); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) {
                                 Text(product.name, fontWeight = FontWeight.Bold)
                                 Text("₹${product.price}", color = Forest)
                             }
@@ -218,25 +244,25 @@ fun StarkShopApp() {
                                 Text("Payment: ${order.payment}", fontSize = 12.sp, color = Color.Gray)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     TextButton(onClick = {
-                                        db.collection("orders").document(order.id).update(mapOf("status" to "Accepted", "statusHistory" to com.google.firebase.firestore.FieldValue.arrayUnion(mapOf("status" to "Accepted", "time" to System.currentTimeMillis()))))
+                                        db.collection("orders").document(order.id).update(mapOf("status" to "Accepted", "statusHistory" to com.google.firebase.firestore.FieldValue.arrayUnion(mapOf("status" to "Accepted", "time" to System.currentTimeMillis())))).addOnSuccessListener { logActivity(db, FirebaseAuth.getInstance().currentUser?.email ?: "", "Order Accepted", order.id) }
                                             .addOnFailureListener { e -> message = "Update failed: ${e.message}" }
                                     }) { Text("ACCEPT") }
                                     TextButton(onClick = {
-                                        db.collection("orders").document(order.id).update(mapOf("status" to "Delivered", "statusHistory" to com.google.firebase.firestore.FieldValue.arrayUnion(mapOf("status" to "Delivered", "time" to System.currentTimeMillis()))))
+                                        db.collection("orders").document(order.id).update(mapOf("status" to "Delivered", "statusHistory" to com.google.firebase.firestore.FieldValue.arrayUnion(mapOf("status" to "Delivered", "time" to System.currentTimeMillis())))).addOnSuccessListener { logActivity(db, FirebaseAuth.getInstance().currentUser?.email ?: "", "Order Delivered", order.id) }
                                             .addOnFailureListener { e -> message = "Update failed: ${e.message}" }
                                     }) { Text("DELIVERED") }
                                     TextButton(onClick = {
-                                        db.collection("orders").document(order.id).update(mapOf("status" to "Rejected", "statusHistory" to com.google.firebase.firestore.FieldValue.arrayUnion(mapOf("status" to "Rejected", "time" to System.currentTimeMillis()))))
+                                        db.collection("orders").document(order.id).update(mapOf("status" to "Rejected", "statusHistory" to com.google.firebase.firestore.FieldValue.arrayUnion(mapOf("status" to "Rejected", "time" to System.currentTimeMillis())))).addOnSuccessListener { logActivity(db, FirebaseAuth.getInstance().currentUser?.email ?: "", "Order Rejected", order.id) }
                                             .addOnFailureListener { e -> message = "Update failed: ${e.message}" }
-                                    }) { Text("REJECT", color = Color.Red) }
+                                    }) { Text("REJECT", color = Color.Red) }; DeleteOrderButton(db, order.id, FirebaseAuth.getInstance().currentUser?.email ?: "") { message = it }
                                 }
                             }
                         }
                     }
                 } else {
-                    item { CustomerCareSection() }
+                    
 item { MyOrdersSection() }
-item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Forest) }
+item { SaleBanner() }; item { ReferralSection(db, FirebaseAuth.getInstance().currentUser?.uid ?: "", FirebaseAuth.getInstance().currentUser?.email ?: "") }; item { if (isAdmin) AdminRecordsSection(db, FirebaseAuth.getInstance().currentUser?.email ?: "") }; item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Forest) }
                     if (products.isEmpty()) {
                         item { Text("No products available right now.", color = Color.Gray) }
                     }
@@ -247,7 +273,7 @@ item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, c
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Column(Modifier.weight(1f)) {
+                                ProductPhoto(product.imageUrl); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) {
                                     Text(product.name, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                                     Text(product.detail, color = Color.Gray, fontSize = 12.sp)
                                     Text("₹${product.price}", color = Forest, fontWeight = FontWeight.Bold)
@@ -268,7 +294,7 @@ item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, c
                     item {
                         Card(shape = RoundedCornerShape(16.dp)) {
                             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Your order", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                Text("7 km er moddhe delivery • Delivery within 7 km", fontWeight = FontWeight.Bold); Text("Your order", fontSize = 20.sp, fontWeight = FontWeight.Bold)
                                 Text("Items: ${cart.values.sum()}   ·   Total: ₹$total", fontWeight = FontWeight.Bold)
                                 OutlinedTextField(customer, { customer = it }, label = { Text("Your name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                                 OutlinedTextField(phone, { phone = it }, label = { Text("Phone number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -327,7 +353,7 @@ item { Text("Shop essentials", fontSize = 24.sp, fontWeight = FontWeight.Bold, c
                         }
                     }
                 }
-                item { Spacer(Modifier.height(22.dp)) }
+                item { ContactUsSection() }; item { DisclaimerSection() }; item { Spacer(Modifier.height(22.dp)) }
             }
         }
     }

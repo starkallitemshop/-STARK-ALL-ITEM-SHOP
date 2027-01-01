@@ -53,8 +53,8 @@ fun LocationTracker() {
   try {
    lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { saveLocationToActiveOrders(it) }
    lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)?.let { saveLocationToActiveOrders(it) }
-   lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 30000L, 10f, listener)
-   lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 30000L, 10f, listener)
+   lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 60000L, 10f, listener)
+   lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 60000L, 10f, listener)
   } catch (e: Exception) { }
   onDispose { try { lm.removeUpdates(listener) } catch (e: Exception) { } }
  }
